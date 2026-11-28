@@ -36,7 +36,13 @@ if (!match) {
 }
 
 const current = parseInt(match[1], 10);
-const next = current + 1;
+// Never reuse a versionCode that was already built or uploaded: Google Play rejects it with an empty release.
+const builtFile = path.join(root, "android", "last-built-versioncode.txt");
+let lastBuilt = 0;
+if (fs.existsSync(builtFile)) {
+  lastBuilt = parseInt(fs.readFileSync(builtFile, "utf8").trim(), 10) || 0;
+}
+const next = Math.max(current, lastBuilt) + 1;
 const updated = text.replace(/versionCode \d+/, `versionCode ${next}`);
 fs.writeFileSync(buildGradle, updated);
 syncAppConfigBuildId(String(next));

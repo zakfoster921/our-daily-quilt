@@ -19,6 +19,14 @@
 - Build numbers still bump on every run of `npm run ios` / `npm run android:prep`. If a build was already uploaded and you only need to re-sync, use `npm run cap:sync` instead to avoid a second bump.
 - Code: `scripts/ios-version.cjs` and `scripts/android-version.cjs` (`check` command).
 
+### Android bundle (avoids "You cannot remove all production APKs and App Bundles")
+- That Play error means the bundle you uploaded reuses a versionCode Play already has, or is a stale file. Both are now guarded.
+- `npm run android:bundle` does everything: version + build bump, iCloud cleanup, sync, signed `gradlew bundleRelease`, then verifies the bundle and prints `version 4.1 (123)`. It asks for the keystore password (hidden, not saved) unless `ANDROID_STORE_PASSWORD` / `ANDROID_KEY_PASSWORD` are set. Upload the file it prints (`android/app/build/outputs/bundle/release/app-release.aab`). Play should show the same version.
+- `npm run android:check-aab` re-checks the newest bundle (or `python3 scripts/check-aab.py path/to/file.aab`) and flags a stale bundle, an iCloud-numbered copy, or a versionCode at or below the last one built.
+- `android/last-built-versioncode.txt` records the highest versionCode ever built. `bump-android-build.cjs` always goes past it, so a number can't be reused. Commit this file.
+- Build numbers differ between stores (Apple and Google count separately). Only the version name (e.g. 4.1) needs to match.
+- iCloud copies like `values 2.xml` inside `node_modules/**/android/build` break Gradle. Fix: `rm -rf node_modules/@capacitor/*/android/build node_modules/@capacitor/android/capacitor/build node_modules/@capacitor-firebase/*/android/build node_modules/@capawesome/*/android/build android/app/build`. Best long-term fix: keep the project out of iCloud Drive.
+
 ## Description Draft
 
 OUR DAILY QUILT is a small daily ritual for making something beautiful together.
