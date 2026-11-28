@@ -10,6 +10,15 @@
 - Privacy Policy URL: `https://our-daily-quilt-production.up.railway.app/privacy.html`
 - Support URL: `https://our-daily-quilt-production.up.railway.app/support.html`
 
+## Releasing a new version
+
+- `npm run ios` (and `npm run android:prep`) now handle the version number themselves. You do not need to run `ios:shipped` or `ios:bump-version` after a release goes live.
+- iOS: the script asks the public App Store lookup what is live. If the app's version is not higher, it bumps the version automatically and records the live version as last shipped. The App Store can lag a few hours after a release.
+- Android: Google Play has no public lookup, so the script uses the higher of `android/last-shipped-version.txt` and the live App Store version. It can bump Android one notch more than strictly needed, which only changes the version label.
+- If the lookup cannot be reached, the scripts fall back to the `last-shipped-version.txt` files and print a warning.
+- Build numbers still bump on every run of `npm run ios` / `npm run android:prep`. If a build was already uploaded and you only need to re-sync, use `npm run cap:sync` instead to avoid a second bump.
+- Code: `scripts/ios-version.cjs` and `scripts/android-version.cjs` (`check` command).
+
 ## Description Draft
 
 OUR DAILY QUILT is a small daily ritual for making something beautiful together.
