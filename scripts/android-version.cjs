@@ -81,35 +81,47 @@ function bumpPatch(version) {
   return parts.join(".");
 }
 
-function cmdCheck() {
+async function fetchLiveAppStoreVersion() {
+  try {
+    if (typeof fetch !== "function") return null;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const res = await fetch(
+      "https://itunes.apple.com/lookup?bundleId=com.zakfoster.ourdailyquilt&country=us",
+      { signal: ctl.signal, headers: { "Cache-Control": "no-cache" } }
+    );
+    clearTimeout(timer);
+    const data = await res.json();
+    const v = data && data.results && data.results[0] && data.results[0].version;
+    return v ? String(v).trim() : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function cmdCheck() {
   const current = readVersionName();
-  const lastShipped = readLastShipped();
   if (!current) {
     console.warn("android-version: skipping check (no versionName)");
     return;
   }
-  if (!lastShipped) {
-    console.warn(
-      "android-version: no android/last-shipped-version.txt — skipping check (run npm run android:shipped after your next Play Store release)"
-    );
+  // Google Play has no public lookup, so use the higher of the recorded Play version and the live App Store
+  // version. Over-bumping only changes the version label; under-bumping would get the upload rejected.
+  const live = await fetchLiveAppStoreVersion();
+  const lastShipped = readLastShipped();
+  let floor = lastShipped || null;
+  if (live && (!floor || compareVersions(live, floor) > 0)) floor = live;
+  if (!floor) {
+    console.warn("android-version: no live version known; skipping check");
     return;
   }
-  if (compareVersions(current, lastShipped) <= 0) {
-    const suggested = bumpPatch(lastShipped);
-    console.error("");
-    console.error("android-version: BLOCKED — Play Store version not bumped.");
-    console.error(`  Last shipped:  ${lastShipped}`);
-    console.error(`  Current:       ${current}`);
-    console.error("");
-    console.error("  After a version goes live, Google closes that train. The next upload");
-    console.error("  needs a higher versionName (versionCode alone is not enough).");
-    console.error("");
-    console.error(`  Fix:  npm run android:bump-version   (suggest ${suggested})`);
-    console.error("  Then: npm run android:prep");
-    console.error("");
-    process.exit(1);
+  if (compareVersions(current, floor) <= 0) {
+    const next = bumpPatch(floor);
+    writeVersionName(next);
+    console.log(`android-version: ${current} is not above ${floor} (already shipped on a store); bumped to ${next} automatically`);
+    return;
   }
-  console.log(`android-version: OK (${current} > last shipped ${lastShipped})`);
+  console.log(`android-version: OK (${current} > ${floor})`);
 }
 
 function cmdBump() {
@@ -136,7 +148,7 @@ function cmdShipped() {
 }
 
 const cmd = process.argv[2];
-if (cmd === "check") cmdCheck();
+if (cmd === "check") cmdCheck().catch((e) => { console.error(e); process.exit(1); });
 else if (cmd === "bump") cmdBump();
 else if (cmd === "shipped") cmdShipped();
 else {

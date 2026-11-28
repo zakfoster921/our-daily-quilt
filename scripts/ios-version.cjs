@@ -87,33 +87,49 @@ function bumpPatch(version) {
   return parts.join(".");
 }
 
-function cmdCheck() {
+async function fetchLiveAppStoreVersion() {
+  try {
+    if (typeof fetch !== "function") return null;
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 6000);
+    const res = await fetch(
+      "https://itunes.apple.com/lookup?bundleId=com.zakfoster.ourdailyquilt&country=us",
+      { signal: ctl.signal, headers: { "Cache-Control": "no-cache" } }
+    );
+    clearTimeout(timer);
+    const data = await res.json();
+    const v = data && data.results && data.results[0] && data.results[0].version;
+    return v ? String(v).trim() : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+async function cmdCheck() {
   const current = readMarketingVersion();
-  const lastShipped = readLastShipped();
   if (!current) {
     console.warn("ios-version: skipping check (no MARKETING_VERSION)");
     return;
   }
+  // Ask the App Store what is live, so nobody has to run `npm run ios:shipped` by hand after a release.
+  const live = await fetchLiveAppStoreVersion();
+  let lastShipped = readLastShipped();
+  if (live && (!lastShipped || compareVersions(live, lastShipped) > 0)) {
+    writeLastShipped(live);
+    console.log(`ios-version: App Store lists ${live} as live; recorded as last shipped${lastShipped ? ` (was ${lastShipped})` : ""}`);
+    lastShipped = live;
+  } else if (!live) {
+    console.warn("ios-version: could not reach the App Store to check the live version; using ios/last-shipped-version.txt");
+  }
   if (!lastShipped) {
-    console.warn(
-      "ios-version: no ios/last-shipped-version.txt — skipping check (run npm run ios:shipped after your next App Store release)"
-    );
+    console.warn("ios-version: no live version known; skipping check");
     return;
   }
   if (compareVersions(current, lastShipped) <= 0) {
-    const suggested = bumpPatch(lastShipped);
-    console.error("");
-    console.error("ios-version: BLOCKED — App Store version not bumped.");
-    console.error(`  Last shipped:  ${lastShipped}`);
-    console.error(`  Current:       ${current}`);
-    console.error("");
-    console.error("  After a version goes live, Apple closes that train. The next upload");
-    console.error("  needs a higher version (build number alone is not enough).");
-    console.error("");
-    console.error(`  Fix:  npm run ios:bump-version   (suggest ${suggested})`);
-    console.error("  Then: npm run ios");
-    console.error("");
-    process.exit(1);
+    const next = bumpPatch(lastShipped);
+    writeMarketingVersion(next);
+    console.log(`ios-version: ${current} is already live or shipped; bumped to ${next} automatically`);
+    return;
   }
   console.log(`ios-version: OK (${current} > last shipped ${lastShipped})`);
 }
@@ -142,7 +158,7 @@ function cmdShipped() {
 }
 
 const cmd = process.argv[2];
-if (cmd === "check") cmdCheck();
+if (cmd === "check") cmdCheck().catch((e) => { console.error(e); process.exit(1); });
 else if (cmd === "bump") cmdBump();
 else if (cmd === "shipped") cmdShipped();
 else {
