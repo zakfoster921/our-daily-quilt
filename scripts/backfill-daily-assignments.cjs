@@ -36,6 +36,7 @@ const {
   orderFillPool,
   takeNextSpacedQuote,
   sourceIdsFromAssignments,
+  sourceIdsAlreadyUsed,
   takeNextQuotePreferringFresh
 } = require('./lib/schedule-quote-pool.cjs');
 const { spawn } = require('child_process');
@@ -458,7 +459,7 @@ async function main() {
       if (quote) addUsedAuthor(usedAuthors, quote.author);
     }
 
-    const avoidSourceIds = sourceIdsFromAssignments([...futureAssignments, ...recentAssignments]);
+    const avoidSourceIds = sourceIdsAlreadyUsed([...futureAssignments, ...recentAssignments], notionQuotes);
     const scheduled = [];
     for (const dateKey of datesToFill) {
       const quote = takeNextQuotePreferringFresh(fillQueue, avoidSourceIds, usedAuthors, lastUsedByAuthor, seenWindowAuthors);
@@ -611,7 +612,7 @@ async function main() {
     );
     const windowAuthors = usedAuthorKeysFromAssignments(windowAssignments, quoteBySourceId);
 
-    const avoidSourceIds = sourceIdsFromAssignments([...futureAssignments, ...recentAssignments]);
+    const avoidSourceIds = sourceIdsAlreadyUsed([...futureAssignments, ...recentAssignments], notionQuotes);
     const scheduled = [];
     let cursorDate = lastDate;
     while (scheduled.length < appendCount && fillQueue.length) {
@@ -811,7 +812,7 @@ async function main() {
       addUsedAuthor(windowAuthors, quote.author);
     }
   }
-  const avoidSourceIds = sourceIdsFromAssignments([...futureAssignments, ...recentAssignments]);
+  const avoidSourceIds = sourceIdsAlreadyUsed([...futureAssignments, ...recentAssignments], notionQuotes);
   for (let i = 0; i < windowSourceIds.length; i += 1) {
     if (windowSourceIds[i]) continue;
     const next = takeNextQuotePreferringFresh(fillQueue, avoidSourceIds, usedAuthors, lastUsedByAuthor, windowAuthors);

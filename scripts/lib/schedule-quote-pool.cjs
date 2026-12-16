@@ -131,6 +131,16 @@ function sourceIdsFromAssignments(rows) {
   return ids;
 }
 
+// Everything that counts as "used": quotes on the calendar or recently shown,
+// plus any quote that has ever been used (its lastUsedDate is set).
+function sourceIdsAlreadyUsed(assignmentRows, quotes) {
+  const ids = sourceIdsFromAssignments(assignmentRows);
+  for (const q of quotes || []) {
+    if (String(q?.lastUsedDate || '').trim() && q.sourceId) ids.add(q.sourceId);
+  }
+  return ids;
+}
+
 function takeNextQuotePreferringFresh(pool, avoidSourceIds, usedAuthorKeys, lastUsedByAuthor, windowAuthorKeys) {
   if (!Array.isArray(pool) || !pool.length) return null;
   const fresh = pool.filter((q) => !avoidSourceIds || !avoidSourceIds.has(q.sourceId));
@@ -145,6 +155,7 @@ function takeNextQuotePreferringFresh(pool, avoidSourceIds, usedAuthorKeys, last
 
 module.exports = {
   sourceIdsFromAssignments,
+  sourceIdsAlreadyUsed,
   takeNextQuotePreferringFresh,
   DEFAULT_AUTHOR_COOLDOWN_DAYS,
   authorCooldownDays,
