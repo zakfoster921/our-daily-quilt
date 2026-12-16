@@ -34,7 +34,9 @@ const {
   usedAuthorKeysFromAssignments,
   buildLastUsedByAuthor,
   orderFillPool,
-  takeNextSpacedQuote
+  takeNextSpacedQuote,
+  sourceIdsFromAssignments,
+  takeNextQuotePreferringFresh
 } = require('./lib/schedule-quote-pool.cjs');
 const { spawn } = require('child_process');
 const DAILY_QUOTE_CAMEL_FIELDS_TO_DELETE = [
@@ -456,9 +458,10 @@ async function main() {
       if (quote) addUsedAuthor(usedAuthors, quote.author);
     }
 
+    const avoidSourceIds = sourceIdsFromAssignments([...futureAssignments, ...recentAssignments]);
     const scheduled = [];
     for (const dateKey of datesToFill) {
-      const quote = takeNextSpacedQuote(fillQueue, usedAuthors, lastUsedByAuthor, seenWindowAuthors);
+      const quote = takeNextQuotePreferringFresh(fillQueue, avoidSourceIds, usedAuthors, lastUsedByAuthor, seenWindowAuthors);
       if (!quote) break;
       usedSourceIds.add(quote.sourceId);
       addUsedAuthor(usedAuthors, quote.author);
@@ -608,10 +611,11 @@ async function main() {
     );
     const windowAuthors = usedAuthorKeysFromAssignments(windowAssignments, quoteBySourceId);
 
+    const avoidSourceIds = sourceIdsFromAssignments([...futureAssignments, ...recentAssignments]);
     const scheduled = [];
     let cursorDate = lastDate;
     while (scheduled.length < appendCount && fillQueue.length) {
-      const quote = takeNextSpacedQuote(fillQueue, usedAuthors, lastUsedByAuthor, windowAuthors);
+      const quote = takeNextQuotePreferringFresh(fillQueue, avoidSourceIds, usedAuthors, lastUsedByAuthor, windowAuthors);
       if (!quote) break;
       const dateKey = firstOpenDateAfter(cursorDate, assignedDateKeys);
       if (dateKey > windowEnd) break;
@@ -807,9 +811,10 @@ async function main() {
       addUsedAuthor(windowAuthors, quote.author);
     }
   }
+  const avoidSourceIds = sourceIdsFromAssignments([...futureAssignments, ...recentAssignments]);
   for (let i = 0; i < windowSourceIds.length; i += 1) {
     if (windowSourceIds[i]) continue;
-    const next = takeNextSpacedQuote(fillQueue, usedAuthors, lastUsedByAuthor, windowAuthors);
+    const next = takeNextQuotePreferringFresh(fillQueue, avoidSourceIds, usedAuthors, lastUsedByAuthor, windowAuthors);
     if (!next) break;
     windowSourceIds[i] = next.sourceId;
     usedSourceIds.add(next.sourceId);

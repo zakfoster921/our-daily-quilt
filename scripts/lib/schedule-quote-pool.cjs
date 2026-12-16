@@ -120,7 +120,32 @@ function takeNextSpacedQuote(pool, usedAuthorKeys, lastUsedByAuthor, windowAutho
   return pool.splice(best, 1)[0];
 }
 
+// Quote IDs already on the calendar (future) or shown recently. Repeating one
+// of these is a last resort, used only when no fresh quote remains.
+function sourceIdsFromAssignments(rows) {
+  const ids = new Set();
+  for (const row of rows || []) {
+    const sid = String(row?.data?.sourceId || '').trim();
+    if (sid) ids.add(sid);
+  }
+  return ids;
+}
+
+function takeNextQuotePreferringFresh(pool, avoidSourceIds, usedAuthorKeys, lastUsedByAuthor, windowAuthorKeys) {
+  if (!Array.isArray(pool) || !pool.length) return null;
+  const fresh = pool.filter((q) => !avoidSourceIds || !avoidSourceIds.has(q.sourceId));
+  if (fresh.length) {
+    const picked = takeNextSpacedQuote(fresh, usedAuthorKeys, lastUsedByAuthor, windowAuthorKeys);
+    const idx = pool.indexOf(picked);
+    if (idx >= 0) pool.splice(idx, 1);
+    return picked;
+  }
+  return takeNextSpacedQuote(pool, usedAuthorKeys, lastUsedByAuthor, windowAuthorKeys);
+}
+
 module.exports = {
+  sourceIdsFromAssignments,
+  takeNextQuotePreferringFresh,
   DEFAULT_AUTHOR_COOLDOWN_DAYS,
   authorCooldownDays,
   normalizeAuthorKey,
