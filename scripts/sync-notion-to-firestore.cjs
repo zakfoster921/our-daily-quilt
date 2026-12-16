@@ -44,6 +44,7 @@ const {
   findSchemaPropName,
   isDateInSyncWindow
 } = require('./lib/sync-window.cjs');
+const { normalizeMoodDayPrefillValue } = require('../lib/submitted-quote-prefill-prompts');
 const {
   isNotionPageMissingError,
   isNotionPageRemoved,
@@ -882,11 +883,12 @@ function parseNotionRow(page) {
         : {}),
       // Omit good_day/rough_day when empty so merge does not wipe values prefilled by Claude
       // before these columns exist (or are populated) in Notion.
+      // good_day / rough_day are capped at 50 characters (word-boundary trim) before they reach the app.
       ...(String(goodDay || '').trim()
-        ? { good_day: String(goodDay).trim() }
+        ? { good_day: normalizeMoodDayPrefillValue(goodDay) }
         : {}),
       ...(String(roughDay || '').trim()
-        ? { rough_day: String(roughDay).trim() }
+        ? { rough_day: normalizeMoodDayPrefillValue(roughDay) }
         : {}),
       ig_caption: igCaption,
       mood,
